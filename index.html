@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>امتحان المستوى الثالث — ESP32 & IoT | الأكاديمية</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root{--p:#4f46e5;--p2:#06b6d4;--ok:#16a34a;--bad:#dc2626;--warn:#f59e0b;--dark:#0f172a}
+*{font-family:'Cairo',sans-serif;box-sizing:border-box}
+body{margin:0;background:#f1f5f9;color:#1e293b}
+.screen{display:none;min-height:100vh;padding:20px}
+.screen.active{display:block}
+.hero{background:linear-gradient(135deg,#312e81,#0f172a 60%,#164e63);color:#fff;border-radius:24px;padding:40px 24px;text-align:center;max-width:760px;margin:40px auto;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.hero h1{font-size:2rem;margin:10px 0}
+.hero .badge{display:inline-block;background:#fbbf24;color:#78350f;font-weight:900;padding:4px 16px;border-radius:30px;margin-bottom:8px}
+.meta-chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0}
+.chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:8px 16px;border-radius:30px;font-weight:700}
+.reg-card{background:#fff;border-radius:20px;max-width:560px;margin:0 auto;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.reg-card label{font-weight:800;display:block;margin:14px 0 6px}
+.reg-card input{width:100%;padding:12px 14px;border:2px solid #cbd5e1;border-radius:12px;font-size:1rem;font-family:'Cairo'}
+.reg-card input:focus{outline:none;border-color:var(--p)}
+.date-box{background:#eef2ff;border:2px dashed #6366f1;border-radius:12px;padding:12px;text-align:center;font-weight:800;color:#3730a3;margin-top:16px}
+.btn{border:none;cursor:pointer;border-radius:50px;padding:14px 34px;font-size:1.1rem;font-weight:900;font-family:'Cairo';transition:.2s}
+.btn:hover{transform:scale(1.04)}
+.btn-primary{background:linear-gradient(90deg,var(--p),var(--p2));color:#fff;box-shadow:0 8px 20px rgba(79,70,229,.4)}
+.btn-green{background:var(--ok);color:#fff}
+.btn-red{background:var(--bad);color:#fff}
+.btn-gray{background:#64748b;color:#fff}
+/* Exam layout */
+.exam-top{position:sticky;top:0;z-index:40;background:#0f172a;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 15px rgba(0,0,0,.3)}
+.timer{font-family:'Share Tech Mono';font-size:1.4rem;font-weight:bold;background:#1e293b;padding:4px 18px;border-radius:12px;border:2px solid #334155}
+.timer.warn{color:#fbbf24;border-color:#f59e0b}
+.timer.danger{color:#f87171;border-color:#ef4444;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.4}}
+.exam-wrap{display:grid;grid-template-columns:1fr 260px;gap:20px;max-width:1200px;margin:20px auto}
+@media(max-width:900px){.exam-wrap{grid-template-columns:1fr}}
+.side{position:sticky;top:70px;align-self:start;background:#fff;border-radius:16px;padding:16px;box-shadow:0 6px 20px rgba(0,0,0,.08);max-height:80vh;overflow-y:auto}
+@media(max-width:900px){.side{position:static;max-height:none}}
+.nav-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.nav-q{border:2px solid #cbd5e1;background:#fff;border-radius:8px;padding:6px 0;font-weight:800;cursor:pointer;font-family:'Cairo'}
+.nav-q.done{background:#16a34a;border-color:#16a34a;color:#fff}
+.nav-q.current{outline:3px solid #f59e0b}
+.q-card{background:#fff;border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 4px 14px rgba(0,0,0,.06);border-top:5px solid var(--p)}
+.q-head{display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.q-num{background:var(--p);color:#fff;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;flex-shrink:0}
+.q-topic{background:#eef2ff;color:#4338ca;font-size:.75rem;font-weight:800;padding:3px 10px;border-radius:20px}
+.q-text{font-size:1.1rem;font-weight:800;margin:6px 0 12px}
+.opt{display:flex;gap:10px;align-items:center;border:2px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;transition:.15s}
+.opt:hover{background:#f8fafc;border-color:#94a3b8}
+.opt input{accent-color:var(--p);width:18px;height:18px;flex-shrink:0}
+.opt-letter{background:#e2e8f0;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;flex-shrink:0}
+.opt.selected{border-color:var(--p);background:#eef2ff}
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.7);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
+.overlay.show{display:flex}
+.modal{background:#fff;border-radius:20px;max-width:600px;width:100%;padding:26px;max-height:80vh;overflow-y:auto}
+.missed-chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.missed-chip{background:#fee2e2;color:#991b1b;border:2px solid #ef4444;border-radius:10px;padding:6px 12px;font-weight:900;cursor:pointer}
+/* Results */
+.res-head{background:linear-gradient(135deg,#065f46,#0f172a);color:#fff;border-radius:24px;max-width:900px;margin:20px auto;padding:30px;text-align:center}
+.score-circle{width:140px;height:140px;border-radius:50%;background:#fff;color:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:16px auto;font-weight:900;box-shadow:0 0 0 8px rgba(255,255,255,.2)}
+.info-table{width:100%;max-width:700px;margin:14px auto;border-collapse:collapse;background:#fff;color:#1e293b;border-radius:12px;overflow:hidden}
+.info-table td{padding:10px 14px;border-bottom:1px solid #e2e8f0;font-weight:700;text-align:right}
+.info-table td:first-child{background:#f1f5f9;width:40%}
+.stats{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.stat{background:rgba(255,255,255,.12);padding:10px 20px;border-radius:14px;font-weight:800}
+.review{max-width:900px;margin:20px auto}
+.r-card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;border-right:6px solid #cbd5e1;break-inside:avoid}
+.r-card.ok{border-right-color:var(--ok)}
+.r-card.bad{border-right-color:var(--bad)}
+.r-card.none{border-right-color:#94a3b8}
+.r-opt{padding:8px 12px;border-radius:10px;margin:6px 0;border:2px solid #e2e8f0}
+.r-opt.correct{background:#dcfce7;border-color:#16a34a;font-weight:800}
+.r-opt.wrongpick{background:#fee2e2;border-color:#dc2626;font-weight:800}
+.r-badge{font-weight:900;padding:3px 12px;border-radius:20px;font-size:.8rem}
+.no-print{}
+@media print{
+  .no-print{display:none!important}
+  body{background:#fff}
+  .screen{padding:0}
+  .res-head{background:#0f172a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .r-card,.r-opt{break-inside:avoid}
+  .review{max-width:100%}
+}
+</style>
+</head>
+<body>
+
+<!-- ========== شاشة 1: التسجيل ========== -->
+<div class="screen active" id="screen-reg">
+  <div class="hero">
+    <span class="badge">🎓 Sunshine T Academy</span>
+    <h1>امتحان المستوى الثالث — ESP32 & IoT</h1>
+    <p style="opacity:.85">هندسة الأنظمة المتصلة: من ESP32 إلى الكابستون الكامل</p>
+    <div class="meta-chips">
+      <span class="chip">📝 100 سؤال اختياري</span>
+      <span class="chip">⏱️ 45 دقيقة</span>
+      <span class="chip">✅ درجة النجاح 60%</span>
+    </div>
+  </div>
+  <div class="reg-card">
+    <h2 style="margin:0;text-align:center">📋 بيانات الطالب</h2>
+    <label>اسم الطالب *</label>
+    <input type="text" id="stdName" placeholder="اكتب اسمك الثلاثي">
+    <label>عمر الطالب *</label>
+    <input type="number" id="stdAge" min="5" max="60" placeholder="مثال: 14">
+    <div class="date-box"><i class="fas fa-calendar-day"></i> تاريخ الامتحان (تلقائي): <span id="autoDate"></span> — <span id="autoTime"></span></div>
+    <div style="text-align:center;margin-top:20px">
+      <button class="btn btn-primary" onclick="startExam()"><i class="fas fa-play ml-2"></i> بدء الامتحان</button>
+    </div>
+    <p style="text-align:center;color:#64748b;font-size:.85rem;margin-top:14px">⚠️ بمجرد البدء يبدأ العدّاد ولا يمكن إيقافه. بالتوفيق!</p>
+  </div>
+</div>
+
+<!-- ========== شاشة 2: الامتحان ========== -->
+<div class="screen" id="screen-exam">
+  <div class="exam-top no-print">
+    <span style="font-weight:900"><i class="fas fa-user-graduate"></i> <span id="topName"></span></span>
+    <span style="font-weight:700;background:#1e293b;padding:4px 12px;border-radius:10px">المُجاب: <span id="answeredCount">0</span>/100</span>
+    <span class="timer" id="timer">45:00</span>
+    <button class="btn btn-green" style="margin-right:auto;padding:8px 22px" onclick="trySubmit()"><i class="fas fa-paper-plane ml-1"></i> تسليم الورقة</button>
+  </div>
+  <div class="exam-wrap">
+    <div id="questionsWrap"></div>
+    <div class="side no-print">
+      <b>🗺️ خريطة الأسئلة</b>
+      <div style="font-size:.75rem;color:#64748b;margin-top:4px">أخضر = مُجاب</div>
+      <div class="nav-grid" id="navGrid"></div>
+      <button class="btn btn-green" style="width:100%;margin-top:14px" onclick="trySubmit()">تسليم الورقة</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة الأسئلة المنسية -->
+<div class="overlay no-print" id="missedModal">
+  <div class="modal">
+    <h2 style="margin-top:0;color:#991b1b"><i class="fas fa-exclamation-triangle"></i> تنبيه: أسئلة لم تُجب عنها!</h2>
+    <p>تركت <b id="missedCount"></b> سؤالاً بدون إجابة. اضغط على رقم السؤال للانتقال إليه:</p>
+    <div class="missed-chips" id="missedChips"></div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="closeModal()">↩ العودة للإجابة</button>
+      <button class="btn btn-red" onclick="finalize(false)">تسليم كما هو</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== شاشة 3: النتيجة ========== -->
+<div class="screen" id="screen-results">
+  <div class="res-head">
+    <div style="font-weight:900;font-size:1.2rem">🏛️ Sunshine T Academy</div>
+    <div style="opacity:.85">نتيجة امتحان المستوى الثالث — ESP32 & IoT (هندسة الأنظمة المتصلة)</div>
+    <div class="score-circle"><span style="font-size:2rem" id="scoreNum">0</span><span>من 100</span></div>
+    <div id="gradeText" style="font-size:1.3rem;font-weight:900"></div>
+    <table class="info-table">
+      <tr><td>اسم الطالب</td><td id="rName"></td></tr>
+      <tr><td>العمر</td><td id="rAge"></td></tr>
+      <tr><td>تاريخ الامتحان</td><td id="rDate"></td></tr>
+      <tr><td>الامتحان</td><td>امتحان المستوى الثالث — مادة ESP32 & IoT</td></tr>
+      <tr><td>المستوى</td><td>المستوى الثالث (16 محاضرة)</td></tr>
+      <tr><td>الزمن المستغرق</td><td id="rTime"></td></tr>
+    </table>
+    <div class="stats">
+      <span class="stat" style="color:#86efac">✅ صحيح: <span id="stOk"></span></span>
+      <span class="stat" style="color:#fca5a5">❌ خطأ: <span id="stBad"></span></span>
+      <span class="stat" style="color:#cbd5e1">⬜ بدون إجابة: <span id="stNone"></span></span>
+    </div>
+    <div class="no-print" style="margin-top:20px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="window.print()"><i class="fas fa-print ml-1"></i> طباعة / حفظ PDF</button>
+      <button class="btn btn-gray" onclick="location.reload()"><i class="fas fa-redo ml-1"></i> محاولة جديدة</button>
+    </div>
+    <p class="no-print" style="font-size:.8rem;opacity:.7;margin-top:10px">💡 عند الطباعة اختر "Save as PDF" لتسليم الملف للأكاديمية</p>
+  </div>
+  <div class="review" id="reviewWrap"></div>
+</div>
+
+<script>
+/* ================= بنك أسئلة المستوى الثالث (100 سؤال) ================= */
+const QUESTIONS=[
+/* ═══ ESP32 وقواه (L3-01) — 8 أسئلة ═══ */
+{t:"ESP32 وقواه",q:"ماذا يعني اختصار ESP32؟",o:["Espressif Systems Platform 32-bit","Electronic Signal Processor 32","Embedded Smart Processor 320","External Signal Port 32"],c:0},
+{t:"ESP32 وقواه",q:"ما نوع معالج ESP32؟",o:["معالج أحادي النواة 8-bit","معالج ثنائي النواة 32-bit","معالج رباعي النواة 64-bit","معالج بدون نواة"],c:1},
+{t:"ESP32 وقواه",q:"سرعة معالج ESP32 مقارنة بالأردوينو UNO:",o:["نفس السرعة","أبطأ","أسرع بحوالي 15 ضعفاً (240MHz مقابل 16MHz)","أسرع بـ 1000 ضعف"],c:2},
+{t:"ESP32 وقواه",q:"الجهد المنطقي الذي يعمل به ESP32 هو:",o:["5V","12V","1.8V","3.3V"],c:3},
+{t:"ESP32 وقواه",q:"ما الميزة الأساسية في ESP32 التي لا توجد في Arduino UNO؟",o:["WiFi و Bluetooth مدمجان في الشريحة","ذاكرة أكبر فقط","شاشة مدمجة","بطارية داخلية"],c:0},
+{t:"ESP32 وقواه",q:"أي مجموعة ADC في ESP32 تعمل مع WiFi دون تعارض؟",o:["ADC2","ADC1 (GPIO 32-39)","كلاهما يعمل","لا يوجد ADC"],c:1},
+{t:"ESP32 وقواه",q:"ما الدالة التي تمسح شبكات WiFi القريبة؟",o:["WiFi.find()","WiFi.list()","WiFi.scanNetworks()","WiFi.search()"],c:2},
+{t:"ESP32 وقواه",q:"قيمة RSSI الأقوى (إشارة أفضل) هي:",o:["-100 dBm","-85 dBm","-70 dBm","-35 dBm (الأقرب للصفر)"],c:3},
+
+/* ═══ Touch + OLED (L3-02) — 6 أسئلة ═══ */
+{t:"Touch + OLED",q:"ما الدالة التي تُستخدم لقراءة حساس اللمس في ESP32؟",o:["touchRead(pin)","analogRead(pin)","digitalRead(pin)","touchGet(pin)"],c:0},
+{t:"Touch + OLED",q:"عند لمس طرف Touch، قيمة touchRead():",o:["ترتفع للقيمة القصوى","تنخفض بشكل ملحوظ (عادة أقل من 30)","تبقى ثابتة","تصبح صفر"],c:1},
+{t:"Touch + OLED",q:"ما البروتوكول الذي تستخدمه شاشة OLED SSD1306؟",o:["SPI","UART","I2C","WiFi"],c:2},
+{t:"Touch + OLED",q:"عنوان I2C الشائع لشاشة OLED SSD1306 هو:",o:["0x00","0xFF","0x68","0x3C (أو 0x3D)"],c:3},
+{t:"Touch + OLED",q:"ما الدالة التي يجب استدعاؤها لتحديث محتوى الشاشة فعلياً؟",o:["display.display()","display.update()","display.refresh()","display.show()"],c:0},
+{t:"Touch + OLED",q:"أطراف I2C الافتراضية في ESP32 هي:",o:["GPIO 2 و 4","GPIO 21 (SDA) و 22 (SCL)","GPIO 34 و 35","GPIO 0 و 1"],c:1},
+
+/* ═══ ساعة NTP (L3-03) — 6 أسئلة ═══ */
+{t:"ساعة NTP",q:"ماذا يعني اختصار NTP؟",o:["New Time Processing","Network Time Protocol","Next Time Point","Node Timer Protocol"],c:1},
+{t:"ساعة NTP",q:"ما الدالة التي تبدأ مزامنة الوقت مع خادم NTP؟",o:["time.begin()","syncTime()","configTime()","getTime()"],c:2},
+{t:"ساعة NTP",q:"المنطقة الزمنية لمصر (UTC+2) تُكتب في صيغة POSIX:",o:["\"UTC+2\"","\"Cairo\"","\"EGYPT\"","\"EET-2\""],c:3},
+{t:"ساعة NTP",q:"ما الدالة التي تقرأ الوقت المحلي بعد المزامنة؟",o:["getLocalTime()","readTime()","time.now()","getTimeLocal()"],c:0},
+{t:"ساعة NTP",q:"الخادم العالمي الشائع للوقت هو:",o:["time.google.com","pool.ntp.org","clock.world","ntp.global"],c:1},
+{t:"ساعة NTP",q:"ماذا يحدث لو انقطع WiFi بعد أول مزامنة ناجحة؟",o:["يفقد الوقت فوراً","يعيد التشغيل تلقائياً","يستمر ESP32 بالوقت المحفوظ داخلياً","يتوقف كل شيء"],c:2},
+
+/* ═══ BME280 (L3-04) — 6 أسئلة ═══ */
+{t:"BME280",q:"ما الذي يقيسه BME280؟",o:["الحرارة فقط","الحرارة + الضغط","الرطوبة فقط","الحرارة + الرطوبة + الضغط"],c:3},
+{t:"BME280",q:"العلاقة بين الضغط الجوي والارتفاع عن سطح البحر:",o:["عكسية — كلما ارتفعنا قلّ الضغط","طردية — كلما ارتفعنا زاد الضغط","لا توجد علاقة","متساوية دائماً"],c:0},
+{t:"BME280",q:"ما الدالة التي تحوّل قراءة الضغط إلى ارتفاع؟",o:["getHeight()","readAltitude()","calcElevation()","convertToAlt()"],c:1},
+{t:"BME280",q:"عنوان I2C المحتمل لـ BME280 هو:",o:["0x3C","0x68","0x76 أو 0x77","0x40"],c:2},
+{t:"BME280",q:"الضغط القياسي عند سطح البحر هو:",o:["100 hPa","500 hPa","5000 hPa","حوالي 1013.25 hPa"],c:3},
+{t:"BME280",q:"لماذا نضع BME280 بعيداً عن ESP32؟",o:["لأن ESP32 يسخن وقد يؤثر على قراءة الحرارة","لأن BME280 يحتاج ضوء","لأنه يجذب WiFi","لأسباب جمالية فقط"],c:0},
+
+/* ═══ MPU6050 (L3-05) — 6 أسئلة ═══ */
+{t:"MPU6050",q:"ما الذي يقيسه MPU6050؟",o:["الحرارة والرطوبة","التسارع + الدوران (6 DOF)","الضوء والصوت","الضغط فقط"],c:1},
+{t:"MPU6050",q:"ماذا يقيس الـ Accelerometer؟",o:["سرعة الدوران","المسافة","التسارع والجاذبية على 3 محاور","الحرارة"],c:2},
+{t:"MPU6050",q:"ماذا يقيس الـ Gyroscope؟",o:["الجاذبية الأرضية","المسافة للماء","الضوء","سرعة الدوران على 3 محاور"],c:3},
+{t:"MPU6050",q:"عندما يكون الجهاز مستوياً على الطاولة، قيمة التسارع على محور Z تقريباً:",o:["9.8 m/s² (الجاذبية الأرضية)","0 m/s²","100 m/s²","-9.8 m/s²"],c:0},
+{t:"MPU6050",q:"ما زاوية Pitch في MPU6050؟",o:["الدوران حول Z (لف حول النفس)","الدوران حول X (ميل للأمام/خلف)","الدوران حول Y (ميل يمين/يسار)","الارتفاع"],c:1},
+{t:"MPU6050",q:"عنوان I2C الافتراضي لـ MPU6050 هو:",o:["0x3C","0x76","0x68","0x77"],c:2},
+
+/* ═══ PIR + RTC (L3-06) — 6 أسئلة ═══ */
+{t:"PIR + RTC",q:"ما الذي يكتشفه حساس PIR؟",o:["الحرارة","الضوء","الصوت","الحركة عبر الأشعة تحت الحمراء"],c:3},
+{t:"PIR + RTC",q:"الجهد الذي يحتاجه PIR HC-SR501 عادة:",o:["5V","3.3V فقط","12V","1.5V"],c:0},
+{t:"PIR + RTC",q:"الجهد الذي يحتاجه RTC DS3231 (عبر ESP32):",o:["5V","3.3V","12V","220V"],c:1},
+{t:"PIR + RTC",q:"نوع البطارية المستخدمة في RTC DS3231:",o:["AA","AAA","CR2032 (قرص)","9V"],c:2},
+{t:"PIR + RTC",q:"ماذا يحدث لـ RTC إذا أُزيلت البطارية؟",o:["يتوقف عن العمل نهائياً","يزيد سرعته","يعمل بدون مشاكل","يفقد الوقت ويعود لسنة 2000"],c:3},
+{t:"PIR + RTC",q:"لماذا نستخدم RTC بدلاً من NTP وحده؟",o:["لأن RTC يعمل بدون إنترنت ويحفظ الوقت عند انقطاع الكهرباء","لأن NTP ممنوع","لأن RTC أرخص","لأن NTP لا يعمل"],c:0},
+
+/* ═══ حارس الغرفة (L3-07) — 7 أسئلة ═══ */
+{t:"حارس الغرفة",q:"ما هو State Machine (آلة الحالات)؟",o:["آلة ميكانيكية","تنظيم سلوك النظام في حالات واضحة يسهل قراءتها","نوع من الحساسات","شاشة عرض"],c:1},
+{t:"حارس الغرفة",q:"لماذا نستخدم millis() بدلاً من delay() في الأنظمة المعقدة؟",o:["لأن millis أسرع","لأن delay ممنوع","لأن delay يوقف كل الكود بينما millis يسمح بمهام أخرى","لأن millis أرخص"],c:2},
+{t:"حارس الغرفة",q:"ما الحالات الأربعة النموذجية في حارس الغرفة؟",o:["ON/OFF/SLEEP/WAKE","START/STOP/PAUSE/RESUME","RED/GREEN/BLUE/WHITE","IDLE / DETECTED / ALERT / COOLDOWN"],c:3},
+{t:"حارس الغرفة",q:"ما الدالة التي تشغّل نغمة على الـ Buzzer؟",o:["tone(pin, frequency)","beep()","sound()","buzz()"],c:0},
+{t:"حارس الغرفة",q:"ما الغرض من حالة COOLDOWN؟",o:["تبريد الجهاز حرارياً","منع تكرار الإنذار السريع — فترة راحة قبل العودة للمراقبة","إطفاء ESP32","زيادة سرعة المعالج"],c:1},
+{t:"حارس الغرفة",q:"ما هو enum في لغة C++؟",o:["نوع بيانات للملفات","دالة للرياضيات","طريقة لتعريف ثوابت مسماة (حالات النظام)","كلمة سر"],c:2},
+{t:"حارس الغرفة",q:"لماذا نستخدم switch/case في State Machine؟",o:["لتسريع الكود","لتقليل استهلاك الذاكرة","لتجميل الكود","لتنفيذ كود مختلف حسب الحالة الحالية"],c:3},
+
+/* ═══ Web Server (L3-08) — 8 أسئلة ═══ */
+{t:"Web Server",q:"على أي Port يعمل Web Server افتراضياً؟",o:["Port 80","Port 443","Port 8080","Port 21"],c:0},
+{t:"Web Server",q:"ما الدالة التي يجب استدعاؤها باستمرار في loop() لخدمة الطلبات؟",o:["server.run()","server.handleClient()","server.loop()","server.update()"],c:1},
+{t:"Web Server",q:"ما نوع طلب HTTP الذي يستخدمه المتصفح لعرض صفحة؟",o:["POST","PUT","GET","DELETE"],c:2},
+{t:"Web Server",q:"ما الدالة التي تربط مساراً بدالة معالجة في Web Server؟",o:["server.route()","server.link()","server.path()","server.on()"],c:3},
+{t:"Web Server",q:"ما الدالة التي ترسل رداً للمتصفح؟",o:["server.send()","server.reply()","server.response()","server.write()"],c:0},
+{t:"Web Server",q:"هل يمكن للموبايل على 4G الوصول لـ Web Server محلي على ESP32؟",o:["نعم مباشرة","لا — يحتاج نفس شبكة الواي فاي","نعم ببطء","فقط على iPhone"],c:1},
+{t:"Web Server",q:"ما هو IP Address؟",o:["اسم جهاز","نوع شبكة","عنوان رقمي للجهاز على الشبكة","بروتوكول أمان"],c:2},
+{t:"Web Server",q:"لماذا نستخدم JSON في Web Server؟",o:["لأنه أسرع","لأنه ملون","لأنه مطلوب من ESP32","لأنه صيغة قياسية لتبادل البيانات بين الخادم والعميل"],c:3},
+
+/* ═══ Blynk Cloud (L3-09) — 7 أسئلة ═══ */
+{t:"Blynk Cloud",q:"ما هو Blynk؟",o:["منصة IoT سحابية جاهزة للتحكم عن بُعد","نوع من الحساسات","شاشة عرض","مكتبة Arduino فقط"],c:0},
+{t:"Blynk Cloud",q:"ما هو Auth Token في Blynk؟",o:["اسم المستخدم","رمز سري يعرّف جهازك — لا يجب مشاركته","كلمة سر WiFi","رقم الشبكة"],c:1},
+{t:"Blynk Cloud",q:"هل يمكن مشاركة Auth Token مع الآخرين؟",o:["نعم للمساعدة","نعم للأصدقاء","لا — أبداً، فهو مفتاح جهازك","فقط مع المدرّس"],c:2},
+{t:"Blynk Cloud",q:"ما الدالة التي تُستدعى تلقائياً عند تغيير V0 في التطبيق؟",o:["BLYNK_SEND(V0)","BLYNK_READ(V0)","BLYNK_GET(V0)","BLYNK_WRITE(V0)"],c:3},
+{t:"Blynk Cloud",q:"ما الدالة التي ترسل بيانات من ESP32 إلى التطبيق؟",o:["Blynk.virtualWrite()","Blynk.sendData()","Blynk.push()","Blynk.upload()"],c:0},
+{t:"Blynk Cloud",q:"ما وظيفة BlynkTimer؟",o:["عدّاد تنازلي","جدولة تنفيذ دوال بشكل دوري بدلاً من delay()","مؤقت للنوم","مؤقت للبطارية"],c:1},
+{t:"Blynk Cloud",q:"ما هو Virtual Pin في Blynk؟",o:["طرف حقيقي في ESP32","زر في التطبيق","طرف خيالي (V0-V255) يُربط بـ Widget في التطبيق","نوع من الحساسات"],c:2},
+
+/* ═══ BLE (L3-10) — 7 أسئلة ═══ */
+{t:"BLE",q:"ماذا يعني اختصار BLE؟",o:["Basic Link Engine","Blue Led Effect","Broadcast Local Ethernet","Bluetooth Low Energy"],c:3},
+{t:"BLE",q:"ما الفرق الأساسي بين BLE و Bluetooth Classic؟",o:["BLE يستهلك طاقة أقل بكثير (مناسب للحساسات)","BLE أسرع في نقل البيانات","BLE مدى أطول","لا فرق"],c:0},
+{t:"BLE",q:"ما هو GATT في BLE؟",o:["شركة مصنعة","هيكل هرمي لتنظيم البيانات (Services + Characteristics)","بروتوكول WiFi","نوع من الحساسات"],c:1},
+{t:"BLE",q:"ما هو UUID في BLE؟",o:["كلمة سر","اسم الجهاز","معرّف فريد (128-bit) لكل خدمة وخاصية","عنوان IP"],c:2},
+{t:"BLE",q:"ما الدالة التي ترسل قيمة للمشتركين في خاصية BLE؟",o:["send()","push()","write()","notify()"],c:3},
+{t:"BLE",q:"ما الدالة التي تُهيّئ BLE وتحدد اسم الجهاز؟",o:["BLEDevice::init()","BLE.start()","BLE.begin()","BLE.setup()"],c:0},
+{t:"BLE",q:"ما المدى التقريبي لـ BLE؟",o:["100 متر","حوالي 10 أمتار","1 كيلومتر","1 متر فقط"],c:1},
+
+/* ═══ المنزل الذكي (L3-11) — 6 أسئلة ═══ */
+{t:"المنزل الذكي",q:"ما أفضل طريقة للتحكم في المنزل عند السفر للخارج؟",o:["Web Server المحلي","BLE","Blynk Cloud (يعمل من أي مكان)","لا توجد طريقة"],c:2},
+{t:"المنزل الذكي",q:"ما أفضل طريقة للتحكم بدون إنترنت (في مكان نائي)؟",o:["Blynk","Web Server","لا يوجد","BLE (اتصال مباشر)"],c:3},
+{t:"المنزل الذكي",q:"ما أفضل طريقة للتحكم السريع داخل البيت؟",o:["Web Server (شبكة محلية)","Blynk","BLE","كلها نفس الشيء"],c:0},
+{t:"المنزل الذكي",q:"ما هو Failover في الأنظمة المتعددة؟",o:["فشل النظام","نوع من الشبكات","التبديل التلقائي بين طرق الاتصال عند فشل واحدة","إعادة التشغيل"],c:2},
+{t:"المنزل الذكي",q:"لماذا نقسم الكود إلى ملفات منفصلة (web_server.h, blynk_handler.h)؟",o:["لأن Arduino يفرض ذلك","لتنظيم الكود — كل ملف له مسؤولية واحدة","لتسريع الاتصال","لتقليل السعر"],c:1},
+{t:"المنزل الذكي",q:"ما هو Separation of Concerns؟",o:["فصل الأسلاك","فصل كل وظيفة في دالة مستقلة (منطق موحد وواجهات متعددة)","فصل الألوان","فصل الذاكرة"],c:3},
+
+/* ═══ Neopixel (L3-12) — 6 أسئلة ═══ */
+{t:"Neopixel",q:"ما الذي يميز WS2812B عن LED عادي؟",o:["كل لمبة فيها شريحة تحكم خاصة — يمكن التحكم في لونها بشكل مستقل","أسرع في الإضاءة","أرخص","أطول عمراً"],c:0},
+{t:"Neopixel",q:"كم بت تحتاج كل لمبة WS2812B من البيانات؟",o:["8 بت","24 بت (8 للأحمر + 8 للأخضر + 8 للأزرق)","32 بت","48 بت"],c:1},
+{t:"Neopixel",q:"ما الحد الأقصى لاستهلاك لمبة WS2812B واحدة؟",o:["5 mA","20 mA","60 mA (أبيض كامل)","500 mA"],c:2},
+{t:"Neopixel",q:"لماذا نحتاج Level Shifter عند توصيل Neopixel بـ ESP32؟",o:["لتسريع البيانات","لتقليل الضوضاء","لأن Neopixel يحتاج مقاومة","لأن ESP32 يخرج 3.3V بينما Neopixel يحتاج 5V على خط DIN"],c:3},
+{t:"Neopixel",q:"ما الدالة التي ترسل البيانات فعلياً من الذاكرة إلى الشريط؟",o:["FastLED.show()","FastLED.send()","FastLED.update()","FastLED.write()"],c:0},
+{t:"Neopixel",q:"ماذا يعني COLOR_ORDER GRB في FastLED؟",o:["ألوان العلم","ترتيب البايتات: أخضر ثم أحمر ثم أزرق (خاص بـ WS2812B)","نوع من الحساسات","اسم المكتبة"],c:1},
+
+/* ═══ MAX9814 (L3-13) — 6 أسئلة ═══ */
+{t:"MAX9814",q:"ما وظيفة MAX9814؟",o:["قياس الحرارة","إضاءة LED","مضخم ميكروفون مع AGC (يحوّل الصوت الضعيف لإشارة قابلة للقراءة)","توليد الصوت"],c:2},
+{t:"MAX9814",q:"ما هو AGC في MAX9814؟",o:["نوع من الحساسات","بروتوكول اتصال","شاشة عرض","Automatic Gain Control — تكبير تلقائي حسب شدة الصوت"],c:3},
+{t:"MAX9814",q:"أي مجموعة ADC نستخدمها مع الميكروفون لتعمل مع WiFi؟",o:["ADC1 (مثل GPIO 34 أو 35)","ADC2","أي ADC","لا نستخدم ADC"],c:0},
+{t:"MAX9814",q:"لماذا نستخدم GPIO 34 وليس GPIO 25 للميكروفون؟",o:["لأن 34 أسرع","لأن 34 من ADC1 (يعمل مع WiFi) بينما 25 من ADC2 (يتعارض)","لأن 25 غير موجود","لأن 34 أرخص"],c:1},
+{t:"MAX9814",q:"ما الدالة التي تقرأ قيمة تماثلية في ESP32؟",o:["readAnalog()","getAnalog()","analogRead()","analogGet()"],c:2},
+{t:"MAX9814",q:"دقة ADC في ESP32 افتراضياً:",o:["8-bit (0-255)","10-bit (0-1023)","16-bit (0-65535)","12-bit (0-4095)"],c:3},
+
+/* ═══ FreeRTOS (L3-14) — 7 أسئلة ═══ */
+{t:"FreeRTOS",q:"ما هو FreeRTOS؟",o:["نظام تشغيل لحظي (Real-Time Operating System) مدمج في ESP32","مكتبة Arduino","بروتوكول شبكة","لغة برمجة"],c:0},
+{t:"FreeRTOS",q:"ما الدالة التي تُنشئ Task جديدة على نواة محددة؟",o:["createTask()","xTaskCreatePinnedToCore()","newTask()","addTask()"],c:1},
+{t:"FreeRTOS",q:"لماذا نستخدم vTaskDelay() بدلاً من delay() داخل Task؟",o:["لأن delay ممنوع","لأن vTaskDelay أسرع","لأن vTaskDelay يحرر المعالج لباقي المهام بينما delay يعطّل كل شيء","لأن vTaskDelay أرخص"],c:2},
+{t:"FreeRTOS",q:"Core 0 في ESP32 محجوز تلقائياً لـ:",o:["المهام الثقيلة","الحساسات","الشاشة","مهام WiFi و BLE (نظام)"],c:3},
+{t:"FreeRTOS",q:"أي نواة أفضل لمهامك الثقيلة؟",o:["Core 1 (لأن Core 0 مشغول بالشبكة)","Core 0","كلاهما نفس الشيء","لا يمكن الاختيار"],c:0},
+{t:"FreeRTOS",q:"عند استخدام FreeRTOS، دالة loop() عادة:",o:["مليئة بالكود","فارغة تقريباً (المهام تعمل تلقائياً)","محذوفة","تعيد التشغيل"],c:1},
+{t:"FreeRTOS",q:"ما معنى volatile في تعريف متغير؟",o:["يزيد السرعة","يجعل المتغير ثابتاً","يحذف المتغير","يخبر المترجم أن المتغير قد يتغير من مكان آخر (Task) — لا يخزنه في register"],c:3},
+
+/* ═══ الكابستون (L3-15) — 4 أسئلة ═══ */
+{t:"الكابستون",q:"كم Task يستخدم نظام حارس الغرفة الكامل (الكابستون)؟",o:["4 Tasks (Sensor + Control + Cloud + Display)","Task واحدة","10 Tasks","بدون Tasks"],c:0},
+{t:"الكابستون",q:"التيار الكلي التقريبي للنظام الكامل (مع 16 Neopixel) قد يصل إلى:",o:["100 mA","500 mA","حوالي 1.4 أمبير","10 أمبير"],c:2},
+{t:"الكابستون",q:"ماذا يحدث لنظام حارس الغرفة إذا انقطع WiFi؟",o:["يتوقف كل شيء","يعيد التشغيل","يستمر محلياً (PIR + Buzzer + OLED) وCloud Task يحاول إعادة الاتصال","ينطفئ"],c:2},
+{t:"الكابستون",q:"لماذا نقسم النظام الكبير إلى Tasks متعددة؟",o:["لأن ESP32 لا يعمل بدون Tasks","لتنفيذ مهام متوازية + سهولة الصيانة + استغلال النواتين","لتسريع WiFi","لتقليل السعر"],c:1},
+
+/* ═══ مفاهيم عامة — 4 أسئلة ═══ */
+{t:"مفاهيم عامة",q:"ما الدالة التي تبدأ اتصال WiFi في ESP32؟",o:["WiFi.begin(ssid, password)","WiFi.connect()","WiFi.start()","WiFi.login()"],c:0},
+{t:"مفاهيم عامة",q:"ما وظيفة #include <WiFi.h>؟",o:["تشغيل WiFi","تضمين مكتبة WiFi للاستفادة من دوالها","إيقاف WiFi","إعادة تشغيل"],c:1},
+{t:"مفاهيم عامة",q:"أي معالج أسرع: ESP32 أم Arduino UNO؟",o:["UNO أسرع","متساويان","لا يمكن المقارنة","ESP32 أسرع بكثير (240MHz vs 16MHz)"],c:3},
+{t:"مفاهيم عامة",q:"لماذا نستخدم #define في الكود النظيف؟",o:["لتسريع الكود","لأنه إجباري","لإعطاء أسماء واضحة للثوابت (مثل LED_PIN) — يسهل القراءة والتعديل","لتقليل السعر"],c:2}
+];
+
+/* ================= المتغيرات ================= */
+let answers=new Array(QUESTIONS.length).fill(null);
+let student={name:"",age:"",date:"",time:""};
+let totalSec=45*60, timerInt=null, startTs=null, submitted=false;
+
+/* التاريخ التلقائي */
+(function(){
+  const n=new Date();
+  document.getElementById('autoDate').textContent=n.toLocaleDateString('ar-EG',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  document.getElementById('autoTime').textContent=n.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+})();
+
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo(0,0);}
+
+/* ================= بدء الامتحان ================= */
+function startExam(){
+  const name=document.getElementById('stdName').value.trim();
+  const age=document.getElementById('stdAge').value.trim();
+  if(!name){alert('⚠️ من فضلك اكتب اسمك أولًا');return;}
+  if(!age||age<3||age>80){alert('⚠️ من فضلك اكتب عمرًا صحيحًا');return;}
+  const n=new Date();
+  student={name,age,date:n.toLocaleDateString('ar-EG',{weekday:'long',year:'numeric',month:'long',day:'numeric'}),time:n.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})};
+  document.getElementById('topName').textContent=name;
+  renderQuestions();renderNav();
+  showScreen('screen-exam');
+  startTs=Date.now();
+  timerInt=setInterval(tick,1000);
+}
+
+/* ================= رسم الأسئلة ================= */
+function renderQuestions(){
+  document.getElementById('questionsWrap').innerHTML=QUESTIONS.map((it,i)=>`
+  <div class="q-card" id="q-${i}">
+    <div class="q-head"><span class="q-num">${i+1}</span><span class="q-topic">${it.t}</span></div>
+    <p class="q-text">${it.q}</p>
+    <div>${it.o.map((op,j)=>`
+      <label class="opt" id="opt-${i}-${j}">
+        <input type="radio" name="q${i}" value="${j}" onchange="selectAnswer(${i},${j})">
+        <span class="opt-letter">${'أبجد'[j]}</span><span>${op}</span>
+      </label>`).join('')}
+    </div>
+  </div>`).join('');
+}
+function renderNav(){
+  document.getElementById('navGrid').innerHTML=QUESTIONS.map((_,i)=>`<button class="nav-q" id="nv-${i}" onclick="gotoQ(${i})">${i+1}</button>`).join('');
+}
+function gotoQ(i){document.getElementById('q-'+i).scrollIntoView({behavior:'smooth',block:'center'});}
+function selectAnswer(i,j){
+  answers[i]=j;
+  document.getElementById('nv-'+i).classList.add('done');
+  QUESTIONS[i].o.forEach((_,k)=>document.getElementById(`opt-${i}-${k}`).classList.toggle('selected',k===j));
+  document.getElementById('answeredCount').textContent=answers.filter(a=>a!==null).length;
+}
+
+/* ================= المؤقت ================= */
+function tick(){
+  totalSec--;
+  const m=String(Math.floor(totalSec/60)).padStart(2,'0'),s=String(totalSec%60).padStart(2,'0');
+  const t=document.getElementById('timer');
+  t.textContent=`${m}:${s}`;
+  t.className='timer'+(totalSec<=60?' danger':totalSec<=300?' warn':'');
+  if(totalSec<=0){alert('⏰ انتهى الوقت! تم تسليم الورقة تلقائيًا.');finalize(true);}
+}
+
+/* ================= التسليم ================= */
+function trySubmit(){
+  if(submitted)return;
+  const missed=[];answers.forEach((a,i)=>{if(a===null)missed.push(i+1);});
+  if(missed.length){
+    document.getElementById('missedCount').textContent=missed.length;
+    document.getElementById('missedChips').innerHTML=missed.map(n=>`<span class="missed-chip" onclick="closeModal();gotoQ(${n-1})">${n}</span>`).join('');
+    document.getElementById('missedModal').classList.add('show');
+  }else finalize(false);
+}
+function closeModal(){document.getElementById('missedModal').classList.remove('show');}
+
+function finalize(auto){
+  if(submitted)return;submitted=true;
+  clearInterval(timerInt);closeModal();
+  let ok=0,bad=0,none=0;
+  answers.forEach((a,i)=>{if(a===null)none++;else if(a===QUESTIONS[i].c)ok++;else bad++;});
+  const used=Math.round((Date.now()-startTs)/1000);
+  const um=String(Math.floor(used/60)).padStart(2,'0'),us=String(used%60).padStart(2,'0');
+  document.getElementById('scoreNum').textContent=ok;
+  document.getElementById('rName').textContent=student.name;
+  document.getElementById('rAge').textContent=student.age+' سنة';
+  document.getElementById('rDate').textContent=student.date+' — '+student.time;
+  document.getElementById('rTime').textContent=`${um} دقيقة و ${us} ثانية`+(auto?' (تسليم تلقائي لانتهاء الوقت)':'');
+  document.getElementById('stOk').textContent=ok;
+  document.getElementById('stBad').textContent=bad;
+  document.getElementById('stNone').textContent=none;
+  const pct=ok;
+  let g='';
+  if(pct>=90)g='🏆 ممتاز! أنت مهندس ESP32 IoT حقيقي';
+  else if(pct>=80)g='🌟 جيد جدًا! أداء رائع';
+  else if(pct>=70)g='👍 جيد! استمر';
+  else if(pct>=60)g='✅ ناجح! تحتاج مراجعة بسيطة';
+  else g='📚 تحتاج مراجعة المنهج وإعادة المحاولة';
+  document.getElementById('gradeText').textContent=g;
+  /* المراجعة الكاملة */
+  document.getElementById('reviewWrap').innerHTML='<h2 style="text-align:center">📖 مراجعة الإجابات الكاملة</h2>'+
+  QUESTIONS.map((it,i)=>{
+    const a=answers[i];
+    const cls=a===null?'none':a===it.c?'ok':'bad';
+    const badge=a===null?'<span class="r-badge" style="background:#e2e8f0;color:#475569">⬜ لم تُجب</span>'
+      :a===it.c?'<span class="r-badge" style="background:#dcfce7;color:#166534">✅ إجابة صحيحة</span>'
+      :'<span class="r-badge" style="background:#fee2e2;color:#991b1b">❌ إجابة خاطئة</span>';
+    return `<div class="r-card ${cls}">
+      <div class="q-head"><span class="q-num">${i+1}</span><span class="q-topic">${it.t}</span>${badge}</div>
+      <p class="q-text">${it.q}</p>
+      ${it.o.map((op,j)=>{
+        let c='r-opt';
+        if(j===it.c)c+=' correct';
+        else if(j===a)c+=' wrongpick';
+        let tag='';
+        if(j===it.c)tag=' <b>(الإجابة الصحيحة ✔)</b>';
+        if(j===a&&j!==it.c)tag=' <b>(إجابتك ✘)</b>';
+        if(j===a&&j===it.c)tag=' <b>(إجابتك ✔)</b>';
+        return `<div class="${c}">${'أبجد'[j]}) ${op}${tag}</div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+  showScreen('screen-results');
+}
+</script>
+</body>
+</html>
